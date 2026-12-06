@@ -11,6 +11,7 @@ import { crossingsDesk } from './crossings.mjs';
 import { importDesk } from './import-desk.mjs';
 import { inspectionDesk } from './inspection-desk.mjs';
 import { profileDesk } from './profile-desk.mjs';
+import { radiusDesk } from './radius-desk.mjs';
 import { roundDesk } from './round-desk.mjs';
 import { stockDesk } from './stock-desk.mjs';
 import { tagDesk } from './tag-desk.mjs';
@@ -45,6 +46,7 @@ let project;
 let plan;
 let report;
 let selected = { stringId: 's1', fret: 12 };
+let radiusPickedKey = null;
 
 function element(tag, content = '') {
   const node = document.createElement(tag);
@@ -328,6 +330,10 @@ const desks = {
   jobs: () => benchDesk(bench, project, next => commit(next, '已从工单打开工件。', true)),
   caliper: () => caliperDesk(bench),
   compare: () => compareDesk(bench, project, goTo),
+  radius: () => radiusDesk(bench, plan, {
+    stationKey: radiusPickedKey ?? `fret-${selected.fret}`,
+    name: project.name,
+  }, goTo),
   crossings: () => crossingsDesk(bench, plan, selected, goTo),
   import: () => importDesk(bench, project, next => commit(next, '已导入实测。')),
   inspection: () => inspectionDesk(bench, project, plan, report, goTo),
@@ -337,16 +343,43 @@ const desks = {
   tags: () => tagDesk(bench, project, plan),
   wire: () => wireDesk(bench, plan),
 };
+function openBench(id) {
+  try {
+    desks[id]();
+    bench.showModal();
+  } catch (error) {
+    notify(error.message, 'warning', true);
+  }
+}
+
 for (const trigger of document.querySelectorAll('[data-bench]')) {
   trigger.addEventListener('click', () => {
-    try {
-      desks[trigger.dataset.bench]();
-      bench.showModal();
-    } catch (error) {
-      notify(error.message, 'warning', true);
-    }
+    // 从导航直接进入时，以主表当前品位为初始站点；从放样图点品则带具体 key。
+    if (trigger.dataset.bench === 'radius') radiusPickedKey = null;
+    openBench(trigger.dataset.bench);
   });
 }
+
+function radiusPickFromDrawing(event) {
+  const pick = event.target.closest?.('[data-radius-fret]');
+  if (!pick) return;
+  const fret = Number(pick.dataset.radiusFret);
+  if (!plan.frets.some((mark) => mark.number === fret)) return;
+  radiusPickedKey = `fret-${fret}`;
+  openBench('radius');
+}
+
+drawing.addEventListener('click', radiusPickFromDrawing);
+drawing.addEventListener('keydown', (event) => {
+  if (event.key !== 'Enter' && event.key !== ' ') return;
+  const pick = event.target.closest?.('[data-radius-fret]');
+  if (!pick) return;
+  event.preventDefault();
+  const fret = Number(pick.dataset.radiusFret);
+  if (!plan.frets.some((mark) => mark.number === fret)) return;
+  radiusPickedKey = `fret-${fret}`;
+  openBench('radius');
+});
 
 let saved;
 try {

@@ -11,10 +11,17 @@ function boardMarks(plan, interactive) {
   const end = plan.endWidth / 2;
   const polygon = [[0, -nut], [plan.endX, -end], [plan.endX, end], [0, nut]]
     .map((point) => point.map(precision).join(',')).join(' ');
-  const frets = plan.frets.map((fret) => [
-    line(fret.x, -fret.halfWidth, fret.x, fret.halfWidth, 'class="fret-line"'),
-    `<text x="${precision(fret.x)}" y="${precision(fret.halfWidth + 5)}" text-anchor="middle">${fret.number}</text>`,
-  ].join('')).join('');
+  const frets = plan.frets.map((fret) => {
+    const visible = [
+      line(fret.x, -fret.halfWidth, fret.x, fret.halfWidth, 'class="fret-line"'),
+      `<text x="${precision(fret.x)}" y="${precision(fret.halfWidth + 5)}" text-anchor="middle" class="fret-number">${fret.number}</text>`,
+    ].join('');
+    if (!interactive) return visible;
+    const hit = line(fret.x, -fret.halfWidth, fret.x, fret.halfWidth,
+      'class="fret-hit" stroke="transparent" stroke-width="3.6"');
+    return `<g class="radius-pick" data-radius-fret="${fret.number}" role="button" tabindex="0" aria-label="第 ${fret.number} 品：查看复合半径截面">
+      <title>第 ${fret.number} 品 · 查看复合半径截面与 1∶1 量规</title>${hit}${visible}</g>`;
+  }).join('');
   const strings = plan.strings.map((string) =>
     line(0, string.nutY, plan.endX, string.endY, `class="string-line" stroke-width="${precision(Math.max(0.13, string.gauge * 0.28))}"`),
   ).join('');
@@ -39,6 +46,10 @@ export function previewSvg(plan) {
     <style>${drawingStyle}
       .outline { fill: #e9f1e8 } .crossing { fill: transparent; cursor: pointer }
       .crossing:hover, .crossing.active { fill: #ac4a20 }
+      .radius-pick { cursor: pointer; }
+      .radius-pick .fret-hit { pointer-events: stroke; }
+      .radius-pick:hover .fret-number, .radius-pick:focus-visible .fret-number { fill: #ac4a20; font-weight: 700; }
+      .radius-pick:focus-visible { outline: none; }
     </style>${boardMarks(plan, true)}</svg>`;
 }
 
